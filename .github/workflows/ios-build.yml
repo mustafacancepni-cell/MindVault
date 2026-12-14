@@ -33,8 +33,18 @@ jobs:
       - name: Build unsigned Archive
         run: |
           cd ios
-          WORKSPACE=$(ls *.xcworkspace | head -n 1)
+          WORKSPACE=$(find . -maxdepth 1 -name "*.xcworkspace" -type d | head -n 1)
+          if [ -z "$WORKSPACE" ]; then
+            echo "FEHLER: Kein .xcworkspace-Verzeichnis gefunden"
+            exit 1
+          fi
+          if [ ! -f "$WORKSPACE/contents.xcworkspacedata" ]; then
+            echo "FEHLER: $WORKSPACE/contents.xcworkspacedata fehlt"
+            exit 1
+          fi
           SCHEME=$(xcodebuild -list -workspace "$WORKSPACE" -json | jq -r '.workspace.schemes[0]')
+          echo "Workspace: $WORKSPACE"
+          echo "Scheme: $SCHEME"
           xcodebuild -workspace "$WORKSPACE" -scheme "$SCHEME" -configuration Release -sdk iphoneos -archivePath "$PWD/build/App.xcarchive" archive CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
 
       - name: Package IPA
