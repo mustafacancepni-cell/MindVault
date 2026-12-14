@@ -12,7 +12,8 @@
       "infoPlist": {
         "NSMicrophoneUsageDescription": "MindVault benötigt Mikrofonzugriff für die Spracherkennung.",
         "NSSpeechRecognitionUsageDescription": "MindVault benötigt Spracherkennung, um deine Gedanken per Sprache aufzunehmen."
-      }
+      },
+      "bundleIdentifier": "com.mustafacancepni.mindvault"
     },
     "android": {
       "adaptiveIcon": {
