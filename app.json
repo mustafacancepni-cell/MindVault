@@ -1,0 +1,58 @@
+{
+  "expo": {
+    "name": "MindVault",
+    "slug": "mindvault",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "scheme": "mindvault",
+    "ios": {
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "MindVault benötigt Mikrofonzugriff für die Spracherkennung.",
+        "NSSpeechRecognitionUsageDescription": "MindVault benötigt Spracherkennung, um deine Gedanken per Sprache aufzunehmen."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#0B0F1A",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "permissions": [
+        "android.permission.RECORD_AUDIO"
+      ],
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "MindVault benötigt Mikrofonzugriff für die Spracherkennung.",
+          "speechRecognitionPermission": "MindVault benötigt Spracherkennung, um deine Gedanken per Sprache aufzunehmen.",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox"
+          ]
+        }
+      ]
+    ],
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "5b838d43-aeee-44dd-9166-5c3c96f633d5"
+      }
+    },
+    "owner": "12332112367"
+  }
+}
