@@ -41,7 +41,7 @@ jobs:
           SCHEME=$(xcodebuild -list -workspace "$WORKSPACE" -json | jq -r '.workspace.schemes[0]')
           echo "Workspace: $WORKSPACE"
           echo "Scheme: $SCHEME"
-          xcodebuild -workspace "$WORKSPACE" -scheme "$SCHEME" -configuration Release -sdk iphoneos -archivePath "$GITHUB_WORKSPACE/ios/build/App.xcarchive" archive CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+          xcodebuild -workspace "$WORKSPACE" -scheme "$SCHEME" -configuration Release -sdk iphoneos -archivePath "$GITHUB_WORKSPACE/ios/build/App.xcarchive" archive CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" INSTALL_PATH="/Applications"
 
       - name: Package IPA
         run: |
@@ -53,6 +53,7 @@ jobs:
           APP_PATH=$(find "$ARCHIVE_PATH" -name "*.app" -type d | head -n 1)
           if [ -z "$APP_PATH" ]; then
             echo "FEHLER: Keine .app-Datei im Archiv gefunden"
+            echo "Inhalt des Archivs:"
             find "$ARCHIVE_PATH" -maxdepth 3
             exit 1
           fi
