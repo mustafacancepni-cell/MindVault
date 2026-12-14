@@ -38,19 +38,28 @@ jobs:
             echo "FEHLER: Kein .xcworkspace-Verzeichnis gefunden"
             exit 1
           fi
-          if [ ! -f "$WORKSPACE/contents.xcworkspacedata" ]; then
-            echo "FEHLER: $WORKSPACE/contents.xcworkspacedata fehlt"
-            exit 1
-          fi
           SCHEME=$(xcodebuild -list -workspace "$WORKSPACE" -json | jq -r '.workspace.schemes[0]')
           echo "Workspace: $WORKSPACE"
           echo "Scheme: $SCHEME"
-          xcodebuild -workspace "$WORKSPACE" -scheme "$SCHEME" -configuration Release -sdk iphoneos -archivePath "$PWD/build/App.xcarchive" archive CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+          xcodebuild -workspace "$WORKSPACE" -scheme "$SCHEME" -configuration Release -sdk iphoneos -archivePath "$GITHUB_WORKSPACE/ios/build/App.xcarchive" archive CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
 
       - name: Package IPA
         run: |
+          ARCHIVE_PATH=$(find ios -name "*.xcarchive" -type d | head -n 1)
+          if [ -z "$ARCHIVE_PATH" ]; then
+            echo "FEHLER: Kein .xcarchive gefunden"
+            exit 1
+          fi
+          APP_PATH=$(find "$ARCHIVE_PATH" -name "*.app" -type d | head -n 1)
+          if [ -z "$APP_PATH" ]; then
+            echo "FEHLER: Keine .app-Datei im Archiv gefunden"
+            find "$ARCHIVE_PATH" -maxdepth 3
+            exit 1
+          fi
+          echo "Gefundenes Archiv: $ARCHIVE_PATH"
+          echo "Gefundene App: $APP_PATH"
           mkdir -p Payload
-          cp -r ios/build/App.xcarchive/Products/Applications/*.app Payload/
+          cp -r "$APP_PATH" Payload/
           zip -r MindVault.ipa Payload
 
       - name: Upload IPA
