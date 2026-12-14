@@ -23,12 +23,7 @@ jobs:
       - name: Expo Prebuild
         env:
           CI: "1"
-        run: |
-          npx expo prebuild --platform ios --no-install --clean
-          if [ ! -d "ios" ]; then
-            echo "FEHLER: ios-Ordner wurde nicht erzeugt"
-            exit 1
-          fi
+        run: npx expo prebuild --platform ios --no-install --clean
 
       - name: Install CocoaPods
         run: |
@@ -40,8 +35,6 @@ jobs:
           cd ios
           WORKSPACE=$(ls *.xcworkspace | head -n 1)
           SCHEME=$(xcodebuild -list -workspace "$WORKSPACE" -json | jq -r '.workspace.schemes[0]')
-          echo "Workspace: $WORKSPACE"
-          echo "Scheme: $SCHEME"
           xcodebuild -workspace "$WORKSPACE" -scheme "$SCHEME" -configuration Release -sdk iphoneos -archivePath "$PWD/build/App.xcarchive" archive CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
 
       - name: Package IPA
