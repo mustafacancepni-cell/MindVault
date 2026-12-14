@@ -5,43 +5,40 @@ workflows:
     max_build_duration: 30
     environment:
       xcode: latest
+      node: 20
       groups:
         - builder
-    cache:
-      cache_paths:
-        - $CM_BUILD_DIR/DerivedData
-        - $HOME/.gradle/caches
-        - $HOME/.pub-cache
     scripts:
-      - name: Build IPA from snapshot
+      - name: Install dependencies
         script: |
           set -e
-          export BUILD_ID="$CM_BUILD_ID"
-          mkdir -p "$HOME/.ios-builder-ci"
-          cp .builder/ci/runner.sh "$HOME/.ios-builder-ci/runner.sh"
-          bash "$HOME/.ios-builder-ci/runner.sh" build
+          npm install --legacy-peer-deps
+
+      - name: Expo Prebuild
+        script: |
+          set -e
+          CI=1 npx expo prebuild --platform ios --no-install --clean
+
+      - name: Install CocoaPods
+        script: |
+          set -e
+          cd ios
+          pod install --repo-update
+
+      - name: Build unsigned Archive
+        script: |
+          set -e
+          cd ios
+          WORKSPACE=$(ls *.xcworkspace | head -n 1)
+          SCHEME=$(xcodebuild -list -workspace "$WORKSPACE" -json | python3 -c "import sys,json; print(json.load(sys.stdin)['workspace']['schemes'][0])")
+          xcodebuild -workspace "$WORKSPACE" -scheme "$SCHEME" -configuration Release -sdk iphoneos -archivePath "$PWD/build/App.xcarchive" archive CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+
+      - name: Package IPA
+        script: |
+          set -e
+          mkdir -p Payload
+          cp -r ios/build/App.xcarchive/Products/Applications/*.app Payload/
+          zip -r MindVault.ipa Payload
+
     artifacts:
-      - build/*.ipa
-  ios-share:
-    name: Builder iOS simulator
-    instance_type: mac_mini_m2
-    max_build_duration: 90
-    environment:
-      xcode: latest
-      groups:
-        - builder
-    cache:
-      cache_paths:
-        - $CM_BUILD_DIR/DerivedData
-        - $HOME/.gradle/caches
-        - $HOME/.pub-cache
-    scripts:
-      - name: Build simulator from snapshot
-        script: |
-          set -e
-          export BUILD_ID="$CM_BUILD_ID"
-          mkdir -p "$HOME/.ios-builder-ci"
-          cp .builder/ci/runner.sh "$HOME/.ios-builder-ci/runner.sh"
-          bash "$HOME/.ios-builder-ci/runner.sh" simulator
-      - name: Share the simulator
-        script: bash "$HOME/.ios-builder-ci/runner.sh" share
+      - MindVault.ipa
