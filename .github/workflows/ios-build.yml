@@ -7,7 +7,7 @@ on:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: macos-15
     env:
       LANG: en_US.UTF-8
     steps:
@@ -55,4 +55,3 @@ jobs:
         with:
           name: MindVault-ipa
           path: MindVault.ipa
-          
