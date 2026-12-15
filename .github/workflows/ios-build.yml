@@ -32,19 +32,30 @@ jobs:
 
       - name: Build unsigned Archive
         run: |
+          set -e
           cd ios
           WORKSPACE=$(find . -maxdepth 1 -name "*.xcworkspace" -type d | head -n 1)
           if [ -z "$WORKSPACE" ]; then
             echo "FEHLER: Kein .xcworkspace-Verzeichnis gefunden"
             exit 1
           fi
-          SCHEME=$(xcodebuild -list -workspace "$WORKSPACE" -json | jq -r '.workspace.schemes[0]')
+          # Scheme explizit auf den App-Namen setzen (MindVault)
+          SCHEME=$(xcodebuild -list -workspace "$WORKSPACE" -json | jq -r '.workspace.schemes[]' | grep -m1 -i "MindVault")
+          if [ -z "$SCHEME" ]; then
+            SCHEME=$(xcodebuild -list -workspace "$WORKSPACE" -json | jq -r '.workspace.schemes[0]')
+          fi
           echo "Workspace: $WORKSPACE"
           echo "Scheme: $SCHEME"
-          xcodebuild -workspace "$WORKSPACE" -scheme "$SCHEME" -configuration Release -sdk iphoneos -archivePath "$GITHUB_WORKSPACE/ios/build/App.xcarchive" archive CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" INSTALL_PATH="/Applications"
+          xcodebuild -workspace "$WORKSPACE" -scheme "$SCHEME" -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -archivePath "$GITHUB_WORKSPACE/ios/build/App.xcarchive" archive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            SKIP_INSTALL=NO \
+            INSTALL_PATH="/Applications"
 
       - name: Package IPA
         run: |
+          set -e
           ARCHIVE_PATH=$(find ios -name "*.xcarchive" -type d | head -n 1)
           if [ -z "$ARCHIVE_PATH" ]; then
             echo "FEHLER: Kein .xcarchive gefunden"
