@@ -7,11 +7,16 @@ on:
 
 jobs:
   build:
-    runs-on: macos-15-intel
+    runs-on: macos-15
     env:
       LANG: en_US.UTF-8
     steps:
       - uses: actions/checkout@v4
+
+      - name: Select Xcode 26
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '26.0'
 
       - uses: actions/setup-node@v4
         with:
@@ -35,17 +40,7 @@ jobs:
           set -e
           cd ios
           WORKSPACE=$(find . -maxdepth 1 -name "*.xcworkspace" -type d | head -n 1)
-          if [ -z "$WORKSPACE" ]; then
-            echo "FEHLER: Kein .xcworkspace-Verzeichnis gefunden"
-            exit 1
-          fi
-          # Scheme explizit auf den App-Namen setzen (MindVault)
           SCHEME=$(xcodebuild -list -workspace "$WORKSPACE" -json | jq -r '.workspace.schemes[]' | grep -m1 -i "MindVault")
-          if [ -z "$SCHEME" ]; then
-            SCHEME=$(xcodebuild -list -workspace "$WORKSPACE" -json | jq -r '.workspace.schemes[0]')
-          fi
-          echo "Workspace: $WORKSPACE"
-          echo "Scheme: $SCHEME"
           xcodebuild -workspace "$WORKSPACE" -scheme "$SCHEME" -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -archivePath "$GITHUB_WORKSPACE/ios/build/App.xcarchive" archive \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
@@ -57,19 +52,7 @@ jobs:
         run: |
           set -e
           ARCHIVE_PATH=$(find ios -name "*.xcarchive" -type d | head -n 1)
-          if [ -z "$ARCHIVE_PATH" ]; then
-            echo "FEHLER: Kein .xcarchive gefunden"
-            exit 1
-          fi
           APP_PATH=$(find "$ARCHIVE_PATH" -name "*.app" -type d | head -n 1)
-          if [ -z "$APP_PATH" ]; then
-            echo "FEHLER: Keine .app-Datei im Archiv gefunden"
-            echo "Inhalt des Archivs:"
-            find "$ARCHIVE_PATH" -maxdepth 3
-            exit 1
-          fi
-          echo "Gefundenes Archiv: $ARCHIVE_PATH"
-          echo "Gefundene App: $APP_PATH"
           mkdir -p Payload
           cp -r "$APP_PATH" Payload/
           zip -r MindVault.ipa Payload
