@@ -25,25 +25,30 @@ workflows:
           cd ios
           pod install --repo-update
 
-      - name: Build unsigned Archive
+      - name: Build unsigned app
         script: |
           set -e
           cd ios
           WORKSPACE=$(find . -maxdepth 1 -name "*.xcworkspace" -type d | head -n 1)
-          if [ -z "$WORKSPACE" ]; then
-            echo "FEHLER: Kein .xcworkspace-Verzeichnis gefunden"
-            exit 1
-          fi
           SCHEME=$(xcodebuild -list -workspace "$WORKSPACE" -json | python3 -c "import sys,json; print(json.load(sys.stdin)['workspace']['schemes'][0])")
-          echo "Workspace: $WORKSPACE"
-          echo "Scheme: $SCHEME"
-          xcodebuild -workspace "$WORKSPACE" -scheme "$SCHEME" -configuration Release -sdk iphoneos -archivePath "$PWD/build/App.xcarchive" archive CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+          xcodebuild -workspace "$WORKSPACE" -scheme "$SCHEME" -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CONFIGURATION_BUILD_DIR="$PWD/build"
 
       - name: Package IPA
         script: |
           set -e
+          APP_PATH=$(find ios/build -name "*.app" -type d | head -n 1)
+          if [ -z "$APP_PATH" ]; then
+            echo "FEHLER: Keine .app in ios/build gefunden"
+            find ios/build -maxdepth 2
+            exit 1
+          fi
+          echo "Gefundene App: $APP_PATH"
           mkdir -p Payload
-          cp -r ios/build/App.xcarchive/Products/Applications/*.app Payload/
+          cp -r "$APP_PATH" Payload/
           zip -r MindVault.ipa Payload
 
     artifacts:
