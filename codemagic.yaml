@@ -23,40 +23,49 @@ workflows:
           cd ios
           pod install
 
-      - name: Build unsigned app
+      - name: Build unsigned archive
         script: |
           set -e
           cd ios
           WORKSPACE=$(find . -maxdepth 1 -name "*.xcworkspace" -type d | head -n 1)
+          if [ -z "$WORKSPACE" ]; then
+            echo "Workspace nicht gefunden"
+            exit 1
+          fi
           SCHEME=$(xcodebuild -list -workspace "$WORKSPACE" -json | jq -r '.workspace.schemes[0]')
-          echo "Workspace: $WORKSPACE"
-          echo "Scheme: $SCHEME"
+          echo "Workspace: $WORKSPACE | Scheme: $SCHEME"
+
           xcodebuild -workspace "$WORKSPACE" \
             -scheme "$SCHEME" \
             -configuration Release \
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
-            -derivedDataPath build \
-            build \
+            -archivePath "$CM_BUILD_DIR/ios/build/App.xcarchive" \
+            archive \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            SKIP_INSTALL=NO \
-            INSTALL_PATH="/Applications"
+            SWIFT_ENABLE_EXPLICIT_MODULES=NO
 
       - name: Package IPA
         script: |
           set -e
-          APP_PATH=$(find ios/build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" -type d | head -n 1)
-          if [ -z "$APP_PATH" ]; then
-            APP_PATH=$(find ios/build -name "*.app" -type d | head -n 1)
+          ARCHIVE_PATH=$(find "$CM_BUILD_DIR/ios/build" -name "*.xcarchive" -type d | head -n 1)
+          if [ -z "$ARCHIVE_PATH" ]; then
+            echo "FEHLER: .xcarchive nicht gefunden"
+            find "$CM_BUILD_DIR/ios/build" -maxdepth 3
+            exit 1
           fi
+          echo "Gefundene Archive: $ARCHIVE_PATH"
+
+          APP_PATH=$(find "$ARCHIVE_PATH" -name "*.app" -type d | head -n 1)
           if [ -z "$APP_PATH" ]; then
-            echo "FEHLER: .app nicht gefunden"
-            find ios/build/Build/Products -maxdepth 3
+            echo "FEHLER: .app im Archive nicht gefunden"
+            find "$ARCHIVE_PATH" -maxdepth 4
             exit 1
           fi
           echo "Gefundene App: $APP_PATH"
+
           rm -rf Payload MindVault.ipa
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/
