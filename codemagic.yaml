@@ -45,7 +45,9 @@ workflows:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            SWIFT_ENABLE_EXPLICIT_MODULES=NO
+            SWIFT_ENABLE_EXPLICIT_MODULES=NO \
+            SKIP_INSTALL=NO \
+            INSTALL_PATH="$(LOCAL_APPS_DIR)"
 
       - name: Package IPA
         script: |
@@ -57,11 +59,12 @@ workflows:
             exit 1
           fi
           echo "Gefundene Archive: $ARCHIVE_PATH"
+          echo "Inhalt des Archivs:"
+          find "$ARCHIVE_PATH" -maxdepth 4
 
-          APP_PATH=$(find "$ARCHIVE_PATH" -name "*.app" -type d | head -n 1)
+          APP_PATH=$(find "$ARCHIVE_PATH/Products/Applications" -name "*.app" -type d | head -n 1)
           if [ -z "$APP_PATH" ]; then
             echo "FEHLER: .app im Archive nicht gefunden"
-            find "$ARCHIVE_PATH" -maxdepth 4
             exit 1
           fi
           echo "Gefundene App: $APP_PATH"
