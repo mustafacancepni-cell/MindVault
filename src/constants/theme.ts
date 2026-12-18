@@ -6,6 +6,8 @@ export const COLORS = {
   textSecondary: 'rgba(255, 255, 255, 0.7)',
   accent: '#7C6CFF',
   accent2: '#00D4FF',
+  success: '#34D399',
+  danger: '#F87171',
 };
 
 export const WORKER_URL =

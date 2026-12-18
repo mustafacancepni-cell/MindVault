@@ -1,0 +1,25 @@
+{
+  "project": "MeineErsteApp",
+  "platform": "ios",
+  "github": {
+    "owner": "mustafacancepni-cell",
+    "repo": "MindVault"
+  },
+  "provider": "github",
+  "codemagic": {
+    "app_id": "6b2004f68e88cb66cb90a019",
+    "branch": "main",
+    "build_workflow": "ios-build",
+    "share_workflow": "ios-share"
+  },
+  "bitrise": {},
+  "ios": {
+    "path": "ios"
+  },
+  "flutter": {
+    "watch": {}
+  },
+  "reactNative": {},
+  "kmp": {},
+  "mobai": {}
+}

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -9,19 +10,34 @@ import {
   View,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useRouter } from 'expo-router';
 import { useThoughts } from '../context/ThoughtsContext';
 import { useSpeech } from '../hooks/useSpeech';
-import { askAI } from '../services/api';
+import { askAI, AIResponse } from '../services/api';
 import { GlassCard } from '../components/GlassCard';
+import { PlanChecklist } from '../components/PlanChecklist';
 import { COLORS } from '../constants/theme';
+import { hapticImpact, hapticSuccess, hapticWarning } from '../utils/haptics';
+
+const QUICK_PROMPTS = [
+  'Gesunder Meal-Prep-Plan unter 10 Minuten',
+  'Ganzkörper-Workout für 30 Minuten zu Hause',
+  'Einkaufsliste für eiweißreiche Snacks',
+  'Erinnere mich morgen um 18:00 Uhr ans Training',
+];
 
 export default function NeuScreen() {
+  const router = useRouter();
   const { addThought } = useThoughts();
+
   const [text, setText] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [responseText, setResponseText] = useState('');
-  const [responseTip, setResponseTip] = useState('');
+  const [lastResult, setLastResult] = useState<{
+    title?: string;
+    planCount: number;
+    eventCount: number;
+  } | null>(null);
 
   const speech = useSpeech((t) => setText((prev) => (prev ? `${prev} ${t}` : t)));
 
@@ -30,22 +46,42 @@ export default function NeuScreen() {
     if (!trimmed || saving) return;
     setError(null);
     setSaving(true);
-    try {
-      const ai = await askAI(trimmed);
-      setResponseText(ai.text);
-      setResponseTip(ai.tip);
+    hapticImpact();
 
-      const entry = {
-        id: Math.random().toString(36).substring(2, 10),
-        text: trimmed,
-        aiText: ai.text,
-        tip: ai.tip || undefined,
-        createdAt: new Date().toISOString(),
-      };
-      await addThought(entry);
+    try {
+      const ai: AIResponse = await askAI(trimmed);
+
+      const planItems = ai.planItems.map((p, idx) => ({
+        id: `${Date.now()}-${idx}`,
+        title: p.title,
+        detail: p.detail,
+        done: false,
+      }));
+
+      await addThought(
+        {
+          id: Math.random().toString(36).substring(2, 10),
+          text: trimmed,
+          title: ai.title,
+          category: ai.category,
+          aiText: ai.text,
+          tip: ai.tip || undefined,
+          planItems: planItems.length ? planItems : undefined,
+          createdAt: new Date().toISOString(),
+        },
+        ai.events
+      );
+
+      setLastResult({
+        title: ai.title,
+        planCount: planItems.length,
+        eventCount: ai.events.length,
+      });
       setText('');
+      hapticSuccess();
     } catch (e) {
-      setError('Die KI-Anfrage ist fehlgeschlagen. Bitte Internetverbindung prüfen und erneut versuchen.');
+      setError('KI-Anfrage fehlgeschlagen. Bitte Internetverbindung prüfen.');
+      hapticWarning();
       console.error(e);
     } finally {
       setSaving(false);
@@ -58,20 +94,38 @@ export default function NeuScreen() {
       return;
     }
     setError(null);
+    hapticImpact();
     await speech.start();
   };
 
   return (
     <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-      <Text style={styles.title}>Was beschäftigt dich gerade?</Text>
-      <Text style={styles.subtitle}>Sprich oder schreibe einen Gedanken – die KI gibt dir eine neue Perspektive und einen Tipp.</Text>
+      <Text style={styles.title}>Was möchtest du planen?</Text>
+      <Text style={styles.subtitle}>
+        Die KI macht daraus Perspektive, Tipp, abhakbare Listen und trägt Termine automatisch ein.
+      </Text>
+
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.quickRow}>
+        {QUICK_PROMPTS.map((p) => (
+          <Pressable
+            key={p}
+            style={styles.quickChip}
+            onPress={() => {
+              hapticImpact();
+              setText(p);
+            }}
+          >
+            <Text style={styles.quickChipText}>{p}</Text>
+          </Pressable>
+        ))}
+      </ScrollView>
 
       <GlassCard style={styles.inputCard}>
         <TextInput
           style={styles.input}
           value={text}
           onChangeText={setText}
-          placeholder="Schreibe deinen Gedanken hier..."
+          placeholder="z. B. Plane mein Abendessen für morgen 19 Uhr..."
           placeholderTextColor="rgba(255,255,255,0.4)"
           multiline
           scrollEnabled={false}
@@ -80,25 +134,31 @@ export default function NeuScreen() {
           onPress={handleMic}
           style={[
             styles.micButton,
-            speech.isListening && styles.micButtonActive,
-            speech.unavailable && styles.micButtonActive,
+            (speech.isListening || speech.unavailable) && styles.micButtonActive,
           ]}
-          accessibilityLabel="Spracherkennung starten"
         >
           <Text style={styles.micIcon}>{speech.isListening ? '⏹' : '🎤'}</Text>
           <Text style={styles.micLabel}>
             {speech.isListening
               ? 'Aufnahme läuft – tippen zum Stoppen'
               : speech.unavailable
-                ? 'Spracherkennung nicht verfügbar'
-                : 'Sprechen'}
+              ? 'Spracherkennung nicht verfügbar'
+              : 'Sprechen'}
           </Text>
         </TouchableOpacity>
       </GlassCard>
 
-      <TouchableOpacity onPress={handleSave} disabled={!text.trim() || saving} style={styles.saveWrapper}>
+      <TouchableOpacity
+        onPress={handleSave}
+        disabled={!text.trim() || saving}
+        style={styles.saveWrapper}
+      >
         <LinearGradient
-          colors={!text.trim() || saving ? ['#3A3F54', '#2A2F42'] : [COLORS.accent, COLORS.accent2]}
+          colors={
+            (!text.trim() || saving
+              ? ['#3A3F54', '#2A2F42']
+              : [COLORS.accent, COLORS.accent2]) as [string, string]
+          }
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.saveButton}
@@ -106,23 +166,53 @@ export default function NeuScreen() {
           {saving ? (
             <ActivityIndicator color="#FFFFFF" />
           ) : (
-            <Text style={styles.saveButtonText}>💾 Gedanken speichern & KI analysieren</Text>
+            <Text style={styles.saveButtonText}>✨ Plan & Termine erstellen</Text>
           )}
         </LinearGradient>
       </TouchableOpacity>
 
-      {saving ? <Text style={styles.status}>KI denkt nach …</Text> : null}
+      {saving ? <Text style={styles.status}>KI analysiert und strukturiert …</Text> : null}
+
       {error ? (
         <GlassCard style={styles.errorCard}>
           <Text style={styles.errorText}>{error}</Text>
         </GlassCard>
       ) : null}
 
-      {responseText ? (
-        <GlassCard style={styles.responseCard}>
-          <Text style={styles.responseTitle}>Perspektive</Text>
-          <Text style={styles.responseText}>{responseText}</Text>
-          {responseTip ? <Text style={styles.responseTip}>Tipp: {responseTip}</Text> : null}
+      {lastResult ? (
+        <GlassCard style={styles.resultCard}>
+          <Text style={styles.resultTitle}>Gespeichert ✅</Text>
+          {lastResult.title ? <Text style={styles.resultSub}>{lastResult.title}</Text> : null}
+          <Text style={styles.resultText}>
+            {lastResult.planCount > 0
+              ? `📋 ${lastResult.planCount} Plan-Punkte auf Home`
+              : 'Kein Plan erstellt'}
+            {lastResult.eventCount > 0
+              ? ` · 📅 ${lastResult.eventCount} Termin(e) im Kalender`
+              : ''}
+          </Text>
+          <View style={styles.resultActions}>
+            <Pressable
+              style={styles.resultButton}
+              onPress={() => {
+                hapticImpact();
+                router.push('/');
+              }}
+            >
+              <Text style={styles.resultButtonText}>Zu Home</Text>
+            </Pressable>
+            {lastResult.eventCount > 0 ? (
+              <Pressable
+                style={[styles.resultButton, styles.resultButtonAccent]}
+                onPress={() => {
+                  hapticImpact();
+                  router.push('/kalender');
+                }}
+              >
+                <Text style={styles.resultButtonText}>Zum Kalender</Text>
+              </Pressable>
+            ) : null}
+          </View>
         </GlassCard>
       ) : null}
     </ScrollView>
@@ -130,14 +220,24 @@ export default function NeuScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { paddingVertical: 8, paddingBottom: 28 },
-  title: { fontSize: 26, fontWeight: '800', color: COLORS.text, marginBottom: 8, letterSpacing: -0.4 },
-  subtitle: { fontSize: 15, lineHeight: 22, color: COLORS.textSecondary, marginBottom: 20 },
-  inputCard: { marginBottom: 16 },
+  content: { paddingVertical: 8, paddingBottom: 32 },
+  title: { fontSize: 24, fontWeight: '800', color: COLORS.text, marginBottom: 8, letterSpacing: -0.4 },
+  subtitle: { fontSize: 15, lineHeight: 22, color: COLORS.textSecondary, marginBottom: 14 },
+  quickRow: { gap: 8, paddingBottom: 12 },
+  quickChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: 'rgba(124,108,255,0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(124,108,255,0.45)',
+  },
+  quickChipText: { color: COLORS.text, fontSize: 12, fontWeight: '600' },
+  inputCard: { marginBottom: 14 },
   input: {
-    minHeight: 132,
+    minHeight: 120,
     fontSize: 17,
-    lineHeight: 25,
+    lineHeight: 24,
     color: COLORS.text,
     textAlignVertical: 'top',
     padding: 4,
@@ -155,24 +255,36 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
   },
-  micButtonActive: { backgroundColor: 'rgba(248,113,113,0.18)', borderColor: 'rgba(248,113,113,0.5)' },
+  micButtonActive: {
+    backgroundColor: 'rgba(248,113,113,0.18)',
+    borderColor: 'rgba(248,113,113,0.5)',
+  },
   micIcon: { fontSize: 16 },
   micLabel: { fontSize: 13, fontWeight: '600', color: COLORS.text },
   saveWrapper: { borderRadius: 18, overflow: 'hidden', marginBottom: 14 },
   saveButton: { paddingVertical: 16, alignItems: 'center', justifyContent: 'center' },
   saveButtonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
   status: { textAlign: 'center', color: COLORS.textSecondary, fontSize: 13, marginBottom: 12 },
-  errorCard: { marginBottom: 14, borderColor: 'rgba(248,113,113,0.4)', backgroundColor: 'rgba(248,113,113,0.08)' },
-  errorText: { color: '#FCA5A5', fontSize: 14, lineHeight: 20 },
-  responseCard: { marginTop: 4 },
-  responseTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-    color: COLORS.accent,
-    marginBottom: 8,
+  errorCard: {
+    marginBottom: 14,
+    borderColor: 'rgba(248,113,113,0.4)',
+    backgroundColor: 'rgba(248,113,113,0.08)',
   },
-  responseText: { fontSize: 16, lineHeight: 24, color: COLORS.text, marginBottom: 10 },
-  responseTip: { fontSize: 14, lineHeight: 20, color: COLORS.accent2, fontStyle: 'italic' },
+  errorText: { color: '#FCA5A5', fontSize: 14, lineHeight: 20 },
+  resultCard: { marginBottom: 12 },
+  resultTitle: { color: COLORS.success, fontSize: 15, fontWeight: '800', marginBottom: 4 },
+  resultSub: { color: COLORS.text, fontSize: 15, fontWeight: '700', marginBottom: 4 },
+  resultText: { color: COLORS.textSecondary, fontSize: 13, lineHeight: 19, marginBottom: 12 },
+  resultActions: { flexDirection: 'row', gap: 8 },
+  resultButton: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 12,
+    alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  resultButtonAccent: { backgroundColor: COLORS.accent, borderColor: COLORS.accent },
+  resultButtonText: { color: '#fff', fontWeight: '700', fontSize: 13 },
 });

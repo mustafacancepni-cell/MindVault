@@ -11,7 +11,8 @@
       "supportsTablet": true,
       "infoPlist": {
         "NSMicrophoneUsageDescription": "MindVault benötigt Mikrofonzugriff für die Spracherkennung.",
-        "NSSpeechRecognitionUsageDescription": "MindVault benötigt Spracherkennung, um deine Gedanken per Sprache aufzunehmen."
+        "NSSpeechRecognitionUsageDescription": "MindVault benötigt Spracherkennung, um deine Gedanken per Sprache aufzunehmen.",
+        "ITSAppUsesNonExemptEncryption": false
       },
       "bundleIdentifier": "com.mustafacancepni.mindvault"
     },
@@ -54,6 +55,12 @@
         "projectId": "5b838d43-aeee-44dd-9166-5c3c96f633d5"
       }
     },
-    "owner": "12332112367"
+    "owner": "12332112367",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/5b838d43-aeee-44dd-9166-5c3c96f633d5"
+    }
   }
 }
