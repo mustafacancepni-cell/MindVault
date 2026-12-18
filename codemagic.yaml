@@ -17,6 +17,23 @@ workflows:
           set -e
           CI=1 EAS_BUILD_PROFILE=production EXPO_UPDATES_CHANNEL=production npx expo prebuild --platform ios --no-install --clean
 
+      - name: Patch Podfile (SKIP_INSTALL for Pods)
+        script: |
+          set -e
+          cd ios
+          if ! grep -q "SKIP_INSTALL.*YES" Podfile; then
+            cat >> Podfile <<'EOF'
+
+          post_install do |installer|
+            installer.pods_project.targets.each do |target|
+              target.build_configurations.each do |config|
+                config.build_settings['SKIP_INSTALL'] = 'YES'
+              end
+            end
+          end
+          EOF
+          fi
+
       - name: Install CocoaPods
         script: |
           set -e
@@ -42,9 +59,9 @@ workflows:
             -destination 'generic/platform=iOS' \
             -archivePath "$CM_BUILD_DIR/ios/build/App.xcarchive" \
             archive \
-            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY="-" \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_ALLOWED=YES \
             SWIFT_ENABLE_EXPLICIT_MODULES=NO \
             SKIP_INSTALL=NO \
             INSTALL_PATH="$(LOCAL_APPS_DIR)"
@@ -55,7 +72,6 @@ workflows:
           ARCHIVE_PATH=$(find "$CM_BUILD_DIR/ios/build" -name "*.xcarchive" -type d | head -n 1)
           if [ -z "$ARCHIVE_PATH" ]; then
             echo "FEHLER: .xcarchive nicht gefunden"
-            find "$CM_BUILD_DIR/ios/build" -maxdepth 3
             exit 1
           fi
           echo "Gefundene Archive: $ARCHIVE_PATH"
